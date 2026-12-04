@@ -7,4 +7,4 @@ roles:
     version: "1.0.0"
 collections:
   - name: community.docker
-    version: "5.4.0"
+    version: "5.4.1"
