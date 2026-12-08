@@ -4,7 +4,7 @@ roles:
   - name: cedricfarinazzo.corosync
     src: https://github.com/cedricfarinazzo/ansible-role-corosync
     scm: git
-    version: "1.0.0"
+    version: "1.1.0"
 collections:
   - name: community.docker
     version: "5.4.1"
