@@ -22,3 +22,56 @@
       args:
         executable: /bin/bash
       changed_when: false
+
+# The apt guard on pacemaker-c, as a dpkg run of a cluster package calls it: its resources keep running there,
+# unmanaged, and no other node starts a second copy (shutdown-lock); post brings the stack back as it was.
+- name: Apt guard, a cluster package on pacemaker-c
+  hosts: nodes
+  gather_facts: false
+  tasks:
+    - name: Pre-Install-Pkgs with a cluster package
+      ansible.builtin.shell:
+        cmd: set -o pipefail; echo /var/cache/apt/archives/corosync_9.9_amd64.deb | /usr/local/sbin/pacemaker-apt-guard pre
+        executable: /bin/bash
+      changed_when: true
+      when: inventory_hostname is search('^pacemaker-c')
+
+    # The scheduler's plan, not a wait: a peer recomputes on its own only at cluster-recheck-interval
+    - name: The peers' scheduler plans no start of c's resources, which still run on c
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          ls /run/Dummy-molecule-bare.state /run/Dummy-molecule-two.state >/dev/null 2>&1 && echo on-c
+          crm_simulate --show-scores --live-check 2>/dev/null | grep -E '^ *\* (Start|Move|Recover) +molecule-(two|bare)' || true
+      args:
+        executable: /bin/bash
+      register: molecule_plan
+      changed_when: false
+
+    - name: No second copy planned anywhere
+      ansible.builtin.assert:
+        that:
+          - molecule_c.molecule_plan.stdout | trim == 'on-c'
+          - molecule_peers | map(attribute='molecule_plan.stdout') | map('trim') | reject('equalto', '') | list | length == 0
+        fail_msg: "{{ groups['nodes'] | map('extract', hostvars) | map(attribute='molecule_plan.stdout') | list }}"
+      vars:
+        molecule_c: "{{ hostvars[groups['nodes'] | select('search', '^pacemaker-c') | first] }}"
+        molecule_peers: "{{ groups['nodes'] | reject('search', '^pacemaker-c') | map('extract', hostvars) | list }}"
+      run_once: true
+
+    - name: Post-Invoke
+      ansible.builtin.command: /usr/local/sbin/pacemaker-apt-guard post
+      changed_when: true
+      when: inventory_hostname is search('^pacemaker-c')
+
+    - name: Every node Online, none in maintenance, shutdown-lock gone
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          crm_mon -1 --output-as=xml | grep -c '<node name=.* online="true" .* maintenance="false"' | grep -qx 3 || { crm_mon -1; exit 1; }
+          ! crm_attribute --type crm_config --name shutdown-lock --query --quiet
+          test ! -e /run/pacemaker-apt-guard.units
+      args:
+        executable: /bin/bash
+      changed_when: false
+      when: inventory_hostname is search('^pacemaker-c')

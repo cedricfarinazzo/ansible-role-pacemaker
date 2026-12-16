@@ -33,11 +33,13 @@ jobs:
           sys.exit(f'meta/main.yml description: {len(d)} characters, Galaxy accepts 255') if len(d) > 255 else print(len(d), 'characters')
           "
       - run: ansible-lint
-      - run: shellcheck run-tests.sh tests/*.sh molecule/shared/*.sh files/pacemaker-drbd-wait
+      - run: shellcheck run-tests.sh tests/*.sh molecule/shared/*.sh files/pacemaker-drbd-wait files/pacemaker-apt-guard
       # The input checks: every bad input fails before any change
       - run: tests/validate.test.sh
       # The DRBD wait script on a stub drbdsetup
       - run: tests/drbd-wait.test.sh
+      # The apt guard on stub cluster tools
+      - run: tests/apt-guard.test.sh
 
   molecule:
     runs-on: ubuntu-26.04

@@ -11,7 +11,7 @@
       - pacemaker_pcsd_masked is boolean and pacemaker_openipmi_masked is boolean
       - pacemaker_sbd is boolean and pacemaker_sbd_service is boolean and pacemaker_allow_restart is boolean
       - pacemaker_join_timeout | string is match('^[1-9][0-9]{0,4}\Z')
-      - pacemaker_rejoin is boolean
+      - pacemaker_rejoin is boolean and pacemaker_apt_guard is boolean
       - pacemaker_rejoin_interval | string is match('^([5-9]|[1-9][0-9]{1,4})\Z')
       - pacemaker_rejoin_units is sequence and pacemaker_rejoin_units is not string and pacemaker_rejoin_units is not mapping
       - pacemaker_rejoin_units | length > 0
@@ -21,7 +21,7 @@
       - pacemaker_cib_patch_retries | string is match('^([0-9]|[1-9][0-9])\Z')
     fail_msg: >-
       pacemaker_state present|absent; pacemaker_packages_extra a list of package names; pacemaker_pcsd_masked,
-      pacemaker_openipmi_masked, pacemaker_sbd, pacemaker_sbd_service, pacemaker_allow_restart, pacemaker_rejoin booleans;
+      pacemaker_openipmi_masked, pacemaker_sbd, pacemaker_sbd_service, pacemaker_allow_restart, pacemaker_rejoin, pacemaker_apt_guard booleans;
       pacemaker_join_timeout seconds, 1-99999; pacemaker_rejoin_interval seconds, 5-99999 (under 5 the oneshot
       service hits systemd's start limit, 5 starts in 10 s); pacemaker_rejoin_units a non-empty list of
       .service or .target names; pacemaker_rejoin_log_level_max empty or a syslog level (emerg..debug, 0-7);
@@ -220,3 +220,8 @@
     fail_msg: pacemaker_primitives and pacemaker_location_constraints ids must be unique across both lists
     quiet: true
   when: pacemaker_state == 'present'
+
+# The apt guard writes the upgrade patterns and timeouts to its settings file
+- name: Apt guard settings are sound
+  ansible.builtin.include_tasks: upgrade_validate.yml
+  when: pacemaker_apt_guard

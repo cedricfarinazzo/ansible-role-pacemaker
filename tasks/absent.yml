@@ -41,6 +41,16 @@
     state: stopped
   when: "'sbd' in ansible_facts.packages and (ansible_facts.services['sbd.service'] | default({})).state | default('') == 'running'"
 
+# Before the purge: the hooks would stop the stack around it
+- name: Apt guard removed
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/apt.conf.d/50pacemaker-apt-guard
+    - /usr/local/sbin/pacemaker-apt-guard
+    - /etc/default/pacemaker-apt-guard
+
 - name: Packages purged
   ansible.builtin.apt:
     name: "{{ ['pacemaker', 'pacemaker-cli-utils', 'pcs', 'sbd'] + pacemaker_packages_extra }}"

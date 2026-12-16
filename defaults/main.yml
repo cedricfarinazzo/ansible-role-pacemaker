@@ -109,4 +109,8 @@ pacemaker_upgrade_nodes: []
 # Seconds each wait may take (the resources off the node, the stack up, the node back Online), polled every
 # pacemaker_upgrade_poll_delay seconds
 pacemaker_upgrade_timeout: 300
+# Apt hooks for unattended upgrades: a dpkg run touching pacemaker_upgrade_patterns first puts the node in node
+# maintenance (resources keep running, unmanaged) and stops the stack; refused unless quorate and no other node
+# in maintenance. Uses pacemaker_upgrade_timeout and pacemaker_upgrade_poll_delay
+pacemaker_apt_guard: false
 pacemaker_upgrade_poll_delay: 5

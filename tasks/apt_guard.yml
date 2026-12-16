@@ -1,0 +1,47 @@
+---
+# Opt-in apt hooks: an unattended dpkg run touching pacemaker_upgrade_patterns puts the node in node maintenance
+# (resources keep running, unmanaged) and stops pacemaker and corosync together first, then brings them back.
+- name: Apt guard settings
+  ansible.builtin.copy:
+    dest: /etc/default/pacemaker-apt-guard
+    content: |
+      # Ansible managed (pacemaker role)
+      PATTERNS='{{ pacemaker_upgrade_patterns | join(' ') }}'
+      TIMEOUT={{ pacemaker_upgrade_timeout | int }}
+      POLL={{ pacemaker_upgrade_poll_delay | int }}
+    owner: root
+    group: root
+    mode: "0644"
+  when: pacemaker_apt_guard
+
+- name: Apt guard script
+  ansible.builtin.copy:
+    src: pacemaker-apt-guard
+    dest: /usr/local/sbin/pacemaker-apt-guard
+    owner: root
+    group: root
+    mode: "0755"
+  when: pacemaker_apt_guard
+
+# Pre-Install-Pkgs gets the .deb paths of each dpkg step; its failure aborts that step before any maintainer script
+- name: Apt hooks
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/50pacemaker-apt-guard
+    content: |
+      // Ansible managed (pacemaker role)
+      DPkg::Pre-Install-Pkgs { "/usr/local/sbin/pacemaker-apt-guard pre"; };
+      DPkg::Post-Invoke { "/usr/local/sbin/pacemaker-apt-guard post"; };
+    owner: root
+    group: root
+    mode: "0644"
+  when: pacemaker_apt_guard
+
+- name: Apt guard removed
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/apt.conf.d/50pacemaker-apt-guard
+    - /usr/local/sbin/pacemaker-apt-guard
+    - /etc/default/pacemaker-apt-guard
+  when: not pacemaker_apt_guard
